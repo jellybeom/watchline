@@ -30,11 +30,18 @@ def repo(tmp_path):
     """원격과 작업 저장소를 만들고 설정을 돌려준다."""
     remote = tmp_path / "remote"
     work = tmp_path / "work"
+    # 기본 브랜치를 못박는다. git 설정의 init.defaultBranch가 main이면(WSL 등)
+    # 작업 저장소가 main으로 만들어져 아래의 master 가정이 전부 어긋난다.
+    branch = ["-c", "init.defaultBranch=master"]
     subprocess.run(
-        ["git", "init", "-q", "--bare", str(remote)], capture_output=True, check=False
+        ["git", *branch, "init", "-q", "--bare", str(remote)],
+        capture_output=True,
+        check=False,
     )
     subprocess.run(
-        ["git", "clone", "-q", str(remote), str(work)], capture_output=True, check=False
+        ["git", *branch, "clone", "-q", str(remote), str(work)],
+        capture_output=True,
+        check=False,
     )
     run(["config", "user.email", "t@example.com"], work)
     run(["config", "user.name", "tester"], work)
