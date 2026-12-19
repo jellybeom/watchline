@@ -871,12 +871,50 @@ class MainWindow(QMainWindow):
             thread.deleteLater()
         self.sync_worker = None
 
+        self.reload_after_sync()
         self.unlock_ui()
         self.update_sync_action()
         if not res.ok:
             QMessageBox.warning(
                 self, "기록 동기화", f"올리지 못했습니다.\n\n{res.error}"
             )
+
+    def reload_after_sync(self) -> None:
+        """동기화가 다시 쓴 기록 파일을 메모리에 반영한다.
+
+        저장은 메모리의 기록으로 파일 전체를 덮어쓴다. 여기서 다시 읽지
+        않으면 다음 저장이 다른 PC에서 받아온 내용을 지운다. push만 실패한
+        경우에도 pull은 끝났을 수 있으므로 성공 여부와 관계없이 부른다.
+        편집 중인 표는 건드리지 않는다.
+        """
+        # 읽지 못하면 빈 기록으로 바꾸지 않고 갖고 있던 것을 유지한다.
+        # 비워 두면 다음 저장이 기록 전체를 날린다.
+        try:
+            self.store = tagstore.load(self.cfg.tag_store_file)
+        except (ValueError, OSError) as e:
+            self.say(f"[태그기록] 다시 읽지 못했습니다 — {e}")
+        try:
+            self.market = kospi.load(self.cfg.kospi_file)
+        except (ValueError, OSError) as e:
+            self.say(f"[KOSPI] 다시 읽지 못했습니다 — {e}")
+
+    def offer_sync(self) -> None:
+        """저장이 끝난 뒤 동기화까지 이어서 할지 묻는다.
+
+        저장 다음 순서가 늘 동기화라서 묻는다. 지우는 동작이 아니므로
+        기본 선택은 '예'다. 거절해도 창을 닫을 때 한 번 더 묻는다.
+        """
+        if not self.sync_ready or not gitsync.pending_count(self.cfg):
+            return
+        answer = QMessageBox.question(
+            self,
+            "기록 동기화",
+            "저장이 끝났습니다. 올리지 않은 기록이 있습니다.\n지금 동기화할까요?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.Yes,
+        )
+        if answer == QMessageBox.Yes:
+            self.on_sync()
 
     # ───────────────────────── 기록 되돌리기 ─────────────────────────
 
@@ -1116,6 +1154,7 @@ class MainWindow(QMainWindow):
             return
 
         st = tagstore.update_from(self.data, self.store, self.cfg)
+        recorded = False
         try:
             tagstore.save(self.store, self.cfg.tag_store_file)
         except OSError as e:
@@ -1125,6 +1164,7 @@ class MainWindow(QMainWindow):
                 f"CSV는 저장되었습니다.\n\n{type(e).__name__}: {e}",
             )
         else:
+            recorded = True
             self.say(
                 f"[태그기록] {st['written']}종목 갱신"
                 + (
@@ -1142,6 +1182,9 @@ class MainWindow(QMainWindow):
         self.dirty = False
         self.refresh_title()
         self.update_status()
+        # 저장의 뒷정리가 모두 끝난 다음에 묻는다. 동기화는 곧바로 툴바를 잠근다.
+        if recorded:
+            self.offer_sync()
 
     def discard_originals(self, saved: Path) -> None:
         """저장이 끝난 뒤 원본 입력 파일을 휴지통으로 보낸다.
@@ -1237,6 +1280,7 @@ class MainWindow(QMainWindow):
             if answer == QMessageBox.Yes:
                 res = gitsync.push(self.cfg)
                 if not res.ok:
+                    self.reload_after_sync()  # 창이 남으므로 계속 편집할 수 있다
                     QMessageBox.warning(
                         self,
                         "기록 동기화",
