@@ -21,8 +21,13 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from watchline import ui  # noqa: E402
 
-CSV = "종목코드,종목명\n'005930',삼성전자\n'000660',SK하이닉스\n"
-CSV2 = "종목코드,종목명\n'028670',팬오션\n"
+# 종목코드의 어퍼스트로피는 앞에만 붙는다. 기준봉이 비면 저장 때 확인창이 하나 더 뜬다.
+CSV = (
+    "종목코드,종목명,1선,2선,3선,기준봉,태그\n"
+    "'005930,삼성전자,,,,2026-08-07,\n"
+    "'000660,SK하이닉스,,,,2026-08-07,\n"
+)
+CSV2 = "종목코드,종목명,1선,2선,3선,기준봉,태그\n'028670,팬오션,,,,2026-08-07,\n"
 
 
 @pytest.fixture(scope="session")
@@ -51,6 +56,10 @@ def win(app, monkeypatch, tmp_path):
         names_file=tmp_path / "names.json",
         kospi_file=tmp_path / "kospi.json",
     )
+    # 창은 만들어질 때 진짜 기록을 이미 읽었다. 비우지 않으면 예시 종목이 그 기록과
+    # 대조돼 확인창이 뜨고, 화면 없는 환경에서는 영원히 멈춘다.
+    w.reload_store(quiet=True)
+    w.reload_market(quiet=True)
     yield w
     w.dirty = False
     w.sync_ready = False
@@ -89,6 +98,8 @@ def test_opening_records_originals(win, tmp_path, monkeypatch):
     a, b = make(tmp_path, "a.csv"), make(tmp_path, "b.csv", CSV2)
     win.open_files([str(a), str(b)], append=False)
     assert [p.name for p in win.originals] == ["a.csv", "b.csv"]
+    # 행이 모두 제외되면 빈 표로 저장돼 아래 검사들이 헛돈다.
+    assert [r.code for r in win.data.rows] == ["005930", "000660", "028670"]
 
 
 def test_reset_clears_originals(win, tmp_path, monkeypatch):
@@ -119,6 +130,9 @@ def test_save_trashes_originals_after_confirmation(win, tmp_path, monkeypatch, t
     assert "2개" in asked[0]
     assert sorted(Path(p).name for p in trashed) == ["a.csv", "b.csv"]
     assert win.originals == []
+    # 원본을 치운 뒤 남는 유일한 파일이므로 종목이 빠짐없이 들어 있어야 한다.
+    merged = ui.watchlist.load(tmp_path / "합본.csv")
+    assert [r.code for r in merged.rows] == ["005930", "000660", "028670"]
 
 
 def test_declining_keeps_every_file(win, tmp_path, monkeypatch, trashed):
