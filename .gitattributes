@@ -1,0 +1,12 @@
+# 줄바꿈 규칙. 저장소 안에는 항상 LF로 들어가고, 꺼낼 때는 각 PC의 기본값을 따른다.
+#
+# 기록 파일(kospi.json 등)은 Windows에서 앱이 CRLF로 저장한다. 이 줄이 없으면
+# core.autocrlf가 꺼진 PC에서 CRLF가 그대로 커밋되어, 한 줄만 바뀌어도 파일
+# 전체가 바뀐 것처럼 diff가 잡히고 PC끼리 줄바꿈을 두고 계속 덮어쓴다.
+* text=auto
+
+# cmd는 LF 줄바꿈의 배치 파일을 가끔 잘못 해석한다. 꺼낼 때 항상 CRLF로 둔다.
+*.bat text eol=crlf
+
+# 아이콘은 바이너리다. 줄바꿈 변환이 끼어들면 파일이 깨진다.
+*.ico binary

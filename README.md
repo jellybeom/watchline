@@ -396,6 +396,11 @@ BLANK|,,,,,,,,
 
 ```
 watchline/
+├── CLAUDE.md            Claude Code가 매 세션 읽는 작업 규칙
+├── .claude/settings.json  Claude Code 권한 (막는 명령 등)
+├── .gitattributes       줄바꿈 규칙 (저장소 안은 항상 LF)
+├── docs/
+│   └── decisions.md     설계 결정과 그 이유
 ├── pyproject.toml       의존성 및 실행 명령 정의
 ├── hud.bat              3선 간격 창 실행 (콘솔 없음)
 ├── run.bat              Windows 실행용
@@ -454,7 +459,10 @@ save(wl)
 
 ## 개발
 
-```powershell
+코드는 WSL에서 Claude Code로 고치고, Windows PC는 `git pull`로 받아 실행합니다.
+작업 규칙은 `CLAUDE.md`, 설계 결정과 그 이유는 `docs/decisions.md`에 있습니다.
+
+```bash
 uv run pytest          # 테스트
 uv run ruff check watchline tests
 ```

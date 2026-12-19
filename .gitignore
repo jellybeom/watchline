@@ -15,6 +15,10 @@ build/
 .ruff_cache/
 .coverage
 
+# Claude Code — 이 PC에서만 쓰는 메모와 권한 설정
+CLAUDE.local.md
+.claude/settings.local.json
+
 # 편집기 / OS
 .vscode/
 .idea/
